@@ -1,0 +1,53 @@
+name: Grade API CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Grade API CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install (npm ci)
+        run: npm ci
+
+      - name: Build artifact (dist + revision.txt)
+        run: npm run build
+
+      - name: API tests on artifact (Newman)
+        run: npm test
+
+      - name: Upload Newman report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report
+          path: reports/
+          retention-days: 7
+
+      - name: Upload application artifact
+        if: github.ref == 'refs/heads/main' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grade-api-dist
+          path: |
+            dist/grade.cjs
+            dist/revision.txt
+          retention-days: 7
